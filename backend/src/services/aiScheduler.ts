@@ -76,19 +76,29 @@ const REST_PATTERNS = [
   [0, 1], // Pattern 6: Sun & Mon off
 ];
 
+/**
+ * Assign deterministic varied default preferences based on employee index.
+ * This ensures diverse shift coverage even when employees haven't set preferences,
+ * preventing all employees from defaulting to Morning.
+ */
+function getDefaultPreference(index: number): { pref1: string; pref2: string; pref3: string } {
+  const rotations = [
+    { pref1: 'morning',   pref2: 'afternoon', pref3: 'night' },
+    { pref1: 'afternoon', pref2: 'morning',   pref3: 'night' },
+    { pref1: 'night',     pref2: 'morning',   pref3: 'afternoon' },
+    { pref1: 'morning',   pref2: 'night',     pref3: 'afternoon' },
+    { pref1: 'afternoon', pref2: 'night',     pref3: 'morning' },
+    { pref1: 'night',     pref2: 'afternoon', pref3: 'morning' },
+  ];
+  return rotations[index % rotations.length];
+}
+
 export class AISchedulingEngine {
   static async allocateShifts(
     startDateStr: string,
     endDateStr: string,
     priorities?: SchedulerPriorities
   ): Promise<ShiftAllocationResult> {
-    const prio = priorities || {
-      fairness: 85,
-      workloadBalance: 85,
-      coverage: 75,
-      preferences: 65,
-    };
-
     const start = new Date(startDateStr);
     start.setHours(0, 0, 0, 0);
     const end = new Date(endDateStr);
@@ -150,50 +160,61 @@ export class AISchedulingEngine {
     }
 
     // Tracking structures for Fairness & Constraints
-    const empShiftHistory: Record<string, string[]> = {};
-    const empTotalHours: Record<string, number> = {};
-    const empTotalNights: Record<string, number> = {};
-    const empTotalWeekends: Record<string, number> = {};
-    const empConsecutiveWorkDays: Record<string, number> = {};
-    const empConsecutiveNights: Record<string, number> = {};
-    const empPreferenceMatches: Record<string, number> = {};
-    const empTotalShiftsCount: Record<string, number> = {};
+    const empShiftHistory:         Record<string, string[]> = {};
+    const empTotalHours:           Record<string, number>   = {};
+    const empTotalNights:          Record<string, number>   = {};
+    const empTotalMornings:        Record<string, number>   = {};
+    const empTotalAfternoons:      Record<string, number>   = {};
+    const empTotalWeekends:        Record<string, number>   = {};
+    const empConsecutiveWorkDays:  Record<string, number>   = {};
+    const empConsecutiveNights:    Record<string, number>   = {};
+    const empPreferenceMatches:    Record<string, number>   = {};
+    const empTotalShiftsCount:     Record<string, number>   = {};
 
     for (const emp of employees) {
       const eid = emp._id.toString();
-      empShiftHistory[eid] = [];
-      empTotalHours[eid] = 0;
-      empTotalNights[eid] = 0;
-      empTotalWeekends[eid] = 0;
+      empShiftHistory[eid]        = [];
+      empTotalHours[eid]          = 0;
+      empTotalNights[eid]         = 0;
+      empTotalMornings[eid]       = 0;
+      empTotalAfternoons[eid]     = 0;
+      empTotalWeekends[eid]       = 0;
       empConsecutiveWorkDays[eid] = 0;
-      empConsecutiveNights[eid] = 0;
-      empPreferenceMatches[eid] = 0;
-      empTotalShiftsCount[eid] = 0;
+      empConsecutiveNights[eid]   = 0;
+      empPreferenceMatches[eid]   = 0;
+      empTotalShiftsCount[eid]    = 0;
     }
 
     const createdShifts: IShift[] = [];
-    const recommendations: any[] = [];
+    const recommendations: any[]  = [];
 
-    // Daily operational slot targets
-    // With 14 employees: ~10 working slots daily, ~4 rest slots daily (5 working days / 2 rest days per week)
-    const workingSlotsCount = Math.max(1, Math.floor(employees.length * (5 / 7)));
-    const targetDailyMorning = Math.max(1, Math.round(workingSlotsCount * 0.40));
+    // Daily operational slot targets (5-day working week model)
+    const workingSlotsCount  = Math.max(3, Math.floor(employees.length * (5 / 7)));
+    const targetDailyMorning   = Math.max(1, Math.round(workingSlotsCount * 0.40));
     const targetDailyAfternoon = Math.max(1, Math.round(workingSlotsCount * 0.35));
-    const targetDailyNight = Math.max(1, workingSlotsCount - targetDailyMorning - targetDailyAfternoon);
+    const targetDailyNight     = Math.max(1, workingSlotsCount - targetDailyMorning - targetDailyAfternoon);
 
-    // DAY-BY-DAY ALLOCATION
+    // Per-employee fairness caps (spread over entire requested period)
+    const totalDayCount        = dates.length;
+    const maxMorningsPerEmp   = Math.max(1, Math.ceil((totalDayCount * targetDailyMorning)   / Math.max(1, employees.length)) + 1);
+    const maxAfternoonsPerEmp = Math.max(1, Math.ceil((totalDayCount * targetDailyAfternoon) / Math.max(1, employees.length)) + 1);
+    const maxNightsPerEmp     = Math.max(1, Math.min(2, Math.ceil((totalDayCount * targetDailyNight) / Math.max(1, employees.length)) + 1));
+
+    // ================================================================
+    // DAY-BY-DAY ALLOCATION LOOP
+    // ================================================================
     for (let dayIndex = 0; dayIndex < dates.length; dayIndex++) {
       const currentDate = dates[dayIndex];
-      const dateStr = currentDate.toISOString().split('T')[0];
-      const dayOfWeek = currentDate.getDay(); // 0 = Sun, 6 = Sat
-      const isWeekend = dayOfWeek === 0 || dayOfWeek === 6;
+      const dateStr     = currentDate.toISOString().split('T')[0];
+      const dayOfWeek   = currentDate.getDay(); // 0 = Sun, 6 = Sat
+      const isWeekend   = dayOfWeek === 0 || dayOfWeek === 6;
 
-      let dailyMorningAssigned = 0;
+      let dailyMorningAssigned   = 0;
       let dailyAfternoonAssigned = 0;
-      let dailyNightAssigned = 0;
+      let dailyNightAssigned     = 0;
 
       // PRIORITY 1 (FAIRNESS FIRST):
-      // Sort employees for this day: employees with fewer cumulative hours or lower fairness get first priority
+      // Sort employees so those with fewer cumulative hours get scheduled first (equity ordering)
       const sortedEmployees = [...employees].sort((a, b) => {
         const idA = a._id.toString();
         const idB = b._id.toString();
@@ -203,14 +224,15 @@ export class AISchedulingEngine {
       });
 
       for (let i = 0; i < sortedEmployees.length; i++) {
-        const emp = sortedEmployees[i];
-        const eid = emp._id.toString();
+        const emp           = sortedEmployees[i];
+        const eid           = emp._id.toString();
         const empIndexInTeam = employees.findIndex(e => e._id.toString() === eid);
 
-        // -------------------------------------------------------------
-        // PRIORITY 2: CONFLICT RESOLUTION (Hard Constraints)
-        // -------------------------------------------------------------
-        // Conflict Check 1: Approved Leave
+        // ----------------------------------------------------------------
+        // PRIORITY 2: CONFLICT RESOLUTION — Hard Constraints
+        // ----------------------------------------------------------------
+
+        // Conflict Check 1: Approved Leave → auto-off
         if (empLeaveMap[eid]?.has(dateStr)) {
           const shiftRecord = await Shift.create({
             employee: emp._id,
@@ -228,163 +250,155 @@ export class AISchedulingEngine {
           createdShifts.push(shiftRecord);
           empShiftHistory[eid].push('off');
           empConsecutiveWorkDays[eid] = 0;
-          empConsecutiveNights[eid] = 0;
+          empConsecutiveNights[eid]   = 0;
           continue;
         }
 
-        // Conflict Check 2: Existing manual shift
+        // Conflict Check 2: Existing manual shift → skip (don't double-schedule)
         if (empManualMap[eid]?.has(dateStr)) {
           continue;
         }
 
-        const lastShift = empShiftHistory[eid]?.length > 0 ? empShiftHistory[eid][empShiftHistory[eid].length - 1] : null;
-        const consecutiveDays = empConsecutiveWorkDays[eid] || 0;
+        const lastShift        = empShiftHistory[eid]?.length > 0 ? empShiftHistory[eid][empShiftHistory[eid].length - 1] : null;
+        const consecutiveDays  = empConsecutiveWorkDays[eid] || 0;
         const consecutiveNights = empConsecutiveNights[eid] || 0;
         const reasons: string[] = [];
         const violations: Array<{ type: string; description: string }> = [];
 
-        // -------------------------------------------------------------
-        // PRIORITY 1: FAIRNESS FIRST (Mandatory 2 Rest Days & Workload Balance)
-        // -------------------------------------------------------------
-        const patternIndex = empIndexInTeam % REST_PATTERNS.length;
-        const restDaysForPattern = REST_PATTERNS[patternIndex];
+        // ----------------------------------------------------------------
+        // PRIORITY 1: FAIRNESS — Mandatory 2 Rest Days & Workload Balance
+        // ----------------------------------------------------------------
+        const patternIndex          = empIndexInTeam % REST_PATTERNS.length;
+        const restDaysForPattern    = REST_PATTERNS[patternIndex];
         const isScheduledPatternRest = restDaysForPattern.includes(dayOfWeek);
-
-        // Mandatory rest day if scheduled by staggered pattern OR if worked 5 consecutive days (burnout protection)
-        const mustRest = consecutiveDays >= 5 || isScheduledPatternRest;
+        const mustRest              = consecutiveDays >= 5 || isScheduledPatternRest;
 
         let chosenType = 'off';
 
         if (mustRest) {
           chosenType = 'off';
-          reasons.push('Priority 1 (Fairness): 40h weekly target & mandatory rest day (burnout prevention)');
+          reasons.push('Priority 1 (Fairness): Mandatory rest day — 40h weekly target & burnout prevention');
           empConsecutiveWorkDays[eid] = 0;
-          empConsecutiveNights[eid] = 0;
+          empConsecutiveNights[eid]   = 0;
         } else {
-          // -------------------------------------------------------------
-          // CANDIDATE EVALUATION: Respecting Priority 2 (Conflicts), Priority 1 (Fairness), and Priority 3 (Preferences)
-          // -------------------------------------------------------------
-          const pref1 = emp.preferences?.firstPreference || 'morning';
-          const pref2 = emp.preferences?.secondPreference || 'afternoon';
-          const pref3 = emp.preferences?.thirdPreference || 'night';
-          const avoidNights = emp.preferences?.avoidConsecutiveNights ?? true;
+          // ----------------------------------------------------------------
+          // PRIORITY 3: PREFERENCES — with Priority 1 & 2 Validation
+          // ----------------------------------------------------------------
+
+          // Use stored preferences; fall back to rotation-based defaults for diversity
+          const defaults = getDefaultPreference(empIndexInTeam);
+          const pref1 = emp.preferences?.firstPreference  || defaults.pref1;
+          const pref2 = emp.preferences?.secondPreference || defaults.pref2;
+          const pref3 = emp.preferences?.thirdPreference  || defaults.pref3;
+          const avoidNights   = emp.preferences?.avoidConsecutiveNights ?? true;
           const avoidWeekends = emp.preferences?.avoidWeekends ?? false;
 
-          // Priority 2 Rule: 16-hour minimum rest interval after night shift
-          // If yesterday was Night (ends 06:00), Morning (starts 06:00) is STRICTLY PROHIBITED
-          const isMorningForbidden = lastShift === 'night';
+          // Priority 2 hard constraints
+          const isMorningForbidden = lastShift === 'night'; // 16h rest rule
+          const isNightForbidden   = lastShift === 'night' && (consecutiveNights >= 2 || avoidNights);
+
           if (isMorningForbidden) {
-            violations.push({
-              type: 'rest_period_violation',
-              description: 'Morning shift prohibited: requires 16-hour minimum rest after Night shift.',
-            });
+            violations.push({ type: 'rest_period_violation', description: 'Morning forbidden: 16h rest required after Night shift.' });
           }
-
-          // Priority 2 Rule: Anti-fatigue limit on consecutive night shifts (max 2)
-          const isNightForbidden = lastShift === 'night' && (consecutiveNights >= 2 || avoidNights);
           if (isNightForbidden) {
-            violations.push({
-              type: 'night_shift_fatigue',
-              description: 'Night shift prohibited: capped at consecutive night shift safety threshold.',
-            });
+            violations.push({ type: 'night_shift_fatigue', description: 'Night forbidden: consecutive-night safety cap reached.' });
           }
 
-          // Candidate list prioritised by Employee's Preferences (Priority 3)
-          // Followed by rotation alternatives to balance coverage (Priority 1)
-          const candidatePreferences: string[] = [];
-          if (!candidatePreferences.includes(pref1)) candidatePreferences.push(pref1);
-          if (!candidatePreferences.includes(pref2)) candidatePreferences.push(pref2);
-          if (!candidatePreferences.includes(pref3)) candidatePreferences.push(pref3);
-          ['morning', 'afternoon', 'night'].forEach(s => {
-            if (!candidatePreferences.includes(s)) candidatePreferences.push(s);
+          // Per-employee shift-type fairness caps
+          const myMornings   = empTotalMornings[eid]   || 0;
+          const myAfternoons = empTotalAfternoons[eid]  || 0;
+          const myNights     = empTotalNights[eid]      || 0;
+
+          // Build ordered candidate list (Preference order first, then fill-in alternatives)
+          const candidateList: string[] = [];
+          [pref1, pref2, pref3, 'morning', 'afternoon', 'night'].forEach(s => {
+            if (!candidateList.includes(s)) candidateList.push(s);
           });
 
           let selectedCandidate = '';
 
-          for (const cand of candidatePreferences) {
-            // Priority 2 (Conflict Resolution) hard checks:
+          for (const cand of candidateList) {
+            // Priority 2: Hard conflict blocks
             if (cand === 'morning' && isMorningForbidden) continue;
-            if (cand === 'night' && isNightForbidden) continue;
+            if (cand === 'night'   && isNightForbidden)   continue;
 
-            // Priority 1 (Fairness) Checks:
-            // Night shift cap: distribute night duties fairly across all employees
-            if (cand === 'night') {
-              if (dailyNightAssigned >= targetDailyNight) {
-                // Team night coverage fulfilled for today
-                continue;
-              }
-              if (empTotalNights[eid] >= 2) {
-                // Individual weekly night shift equity limit reached
-                continue;
-              }
-            }
+            // Priority 1: Daily team coverage caps (strict — prevents ALL employees getting same shift)
+            if (cand === 'morning'   && dailyMorningAssigned   >= targetDailyMorning)   continue;
+            if (cand === 'afternoon' && dailyAfternoonAssigned >= targetDailyAfternoon) continue;
+            if (cand === 'night'     && dailyNightAssigned     >= targetDailyNight)     continue;
 
-            // Weekend shift equity check
-            if (isWeekend && avoidWeekends && empTotalWeekends[eid] >= 1) {
-              continue;
-            }
+            // Priority 1: Per-employee shift-type fairness caps (prevents one person always doing mornings)
+            if (cand === 'morning'   && myMornings   >= maxMorningsPerEmp)   continue;
+            if (cand === 'afternoon' && myAfternoons >= maxAfternoonsPerEmp) continue;
+            if (cand === 'night'     && myNights     >= maxNightsPerEmp)     continue;
 
-            // Morning & Afternoon team coverage quotas
-            if (cand === 'morning' && dailyMorningAssigned >= targetDailyMorning + 1) continue;
-            if (cand === 'afternoon' && dailyAfternoonAssigned >= targetDailyAfternoon + 1) continue;
+            // Priority 1: Weekly night limit (max 2 nights per employee per week)
+            if (cand === 'night' && myNights >= 2) continue;
 
-            // Valid candidate found!
+            // Priority 1: Weekend equity
+            if (isWeekend && avoidWeekends && (empTotalWeekends[eid] || 0) >= 1) continue;
+
+            // ✅ All checks passed — select this candidate
             selectedCandidate = cand;
-
             if (cand === pref1) {
-              reasons.push(`Priority 3 (Preference): Matched 1st preference (${pref1}) · Priority 1 & 2 Verified`);
-              empPreferenceMatches[eid] = (empPreferenceMatches[eid] || 0) + 1;
+              reasons.push(`Priority 3 (Preference): 1st preference (${pref1}) satisfied — P1 & P2 verified`);
+              empPreferenceMatches[eid] = (empPreferenceMatches[eid] || 0) + 1.0;
             } else if (cand === pref2) {
-              reasons.push(`Priority 3 (Preference): Matched 2nd preference (${pref2}) · Priority 1 & 2 Verified`);
+              reasons.push(`Priority 3 (Preference): 2nd preference (${pref2}) satisfied — P1 & P2 verified`);
               empPreferenceMatches[eid] = (empPreferenceMatches[eid] || 0) + 0.7;
             } else if (cand === pref3) {
-              reasons.push(`Priority 3 (Preference): Matched 3rd preference (${pref3}) · Priority 1 & 2 Verified`);
+              reasons.push(`Priority 3 (Preference): 3rd preference (${pref3}) satisfied — P1 & P2 verified`);
               empPreferenceMatches[eid] = (empPreferenceMatches[eid] || 0) + 0.4;
             } else {
-              reasons.push(`Priority 1 (Coverage & Fairness): Allocated ${cand} to balance department coverage`);
+              reasons.push(`Priority 1 (Coverage & Fairness): Assigned ${cand} to balance team shift distribution`);
             }
             break;
           }
 
-          // Safety Fallback: If all candidates reached coverage caps, pick least loaded valid shift
+          // ----------------------------------------------------------------
+          // SAFETY FALLBACK: All caps hit — assign least-loaded valid shift
+          // ----------------------------------------------------------------
           if (!selectedCandidate) {
-            if (!isMorningForbidden && dailyMorningAssigned <= dailyAfternoonAssigned) {
-              selectedCandidate = 'morning';
-            } else if (!isNightForbidden && dailyNightAssigned < targetDailyNight) {
-              selectedCandidate = 'night';
-            } else {
-              selectedCandidate = 'afternoon';
-            }
-            reasons.push(`Priority 2 Fallback: Assigned ${selectedCandidate} ensuring zero conflict and coverage`);
+            // Pick the shift type with the fewest assignments today, respecting hard constraints
+            const options = [
+              { type: 'morning',   count: dailyMorningAssigned,   forbidden: isMorningForbidden },
+              { type: 'afternoon', count: dailyAfternoonAssigned,  forbidden: false },
+              { type: 'night',     count: dailyNightAssigned,      forbidden: isNightForbidden },
+            ]
+              .filter(o => !o.forbidden)
+              .sort((a, b) => a.count - b.count);
+
+            selectedCandidate = options.length > 0 ? options[0].type : (isMorningForbidden ? 'afternoon' : 'morning');
+            reasons.push(`Priority 1 Fairness Fallback: Assigned ${selectedCandidate} to maintain balanced coverage`);
           }
 
           chosenType = selectedCandidate;
 
-          // Update metrics
-          if (chosenType === 'morning') dailyMorningAssigned++;
-          else if (chosenType === 'afternoon') dailyAfternoonAssigned++;
-          else if (chosenType === 'night') {
-            dailyNightAssigned++;
-            empTotalNights[eid] = (empTotalNights[eid] || 0) + 1;
-            empConsecutiveNights[eid] = consecutiveNights + 1;
-          }
-
-          if (chosenType !== 'night') {
+          // Update daily and per-employee tallies
+          if (chosenType === 'morning') {
+            dailyMorningAssigned++;
+            empTotalMornings[eid]   = (empTotalMornings[eid]   || 0) + 1;
             empConsecutiveNights[eid] = 0;
+          } else if (chosenType === 'afternoon') {
+            dailyAfternoonAssigned++;
+            empTotalAfternoons[eid] = (empTotalAfternoons[eid] || 0) + 1;
+            empConsecutiveNights[eid] = 0;
+          } else if (chosenType === 'night') {
+            dailyNightAssigned++;
+            empTotalNights[eid]        = (empTotalNights[eid]      || 0) + 1;
+            empConsecutiveNights[eid]  = consecutiveNights + 1;
           }
 
-          if (isWeekend) {
-            empTotalWeekends[eid] = (empTotalWeekends[eid] || 0) + 1;
-          }
+          if (isWeekend) empTotalWeekends[eid] = (empTotalWeekends[eid] || 0) + 1;
 
           empConsecutiveWorkDays[eid] = consecutiveDays + 1;
-          empTotalHours[eid] = (empTotalHours[eid] || 0) + (SHIFT_DEFS[chosenType]?.hours || 8);
+          empTotalHours[eid]          = (empTotalHours[eid] || 0) + (SHIFT_DEFS[chosenType]?.hours || 8);
         }
 
         empShiftHistory[eid].push(chosenType);
         empTotalShiftsCount[eid] = (empTotalShiftsCount[eid] || 0) + 1;
 
-        // Persist Shift to MongoDB
+        // Persist shift to MongoDB
         const times = SHIFT_DEFS[chosenType] || SHIFT_DEFS.morning;
         const shiftRecord = await Shift.create({
           employee: emp._id,
@@ -401,7 +415,6 @@ export class AISchedulingEngine {
         });
 
         createdShifts.push(shiftRecord);
-
         recommendations.push({
           employeeId: emp.employeeId,
           employeeName: emp.fullName,
@@ -415,44 +428,38 @@ export class AISchedulingEngine {
       }
     }
 
-    // -------------------------------------------------------------
+    // ================================================================
     // POST-PROCESSING: DYNAMIC FAIRNESS SCORE CALCULATION & MONGODB SYNC
-    // -------------------------------------------------------------
-    const allHours = Object.values(empTotalHours);
-    const meanHours = allHours.reduce((s, h) => s + h, 0) / (allHours.length || 1);
+    // ================================================================
+    const allHours   = Object.values(empTotalHours);
+    const meanHours  = allHours.reduce((s, h) => s + h, 0) / (allHours.length || 1);
     const hoursVariance = allHours.reduce((s, h) => s + Math.pow(h - meanHours, 2), 0) / (allHours.length || 1);
 
-    const allNights = Object.values(empTotalNights);
+    const allNights  = Object.values(empTotalNights);
     const meanNights = allNights.reduce((s, n) => s + n, 0) / (allNights.length || 1);
 
     for (const emp of employees) {
-      const eid = emp._id.toString();
-      const myHours = empTotalHours[eid] || 0;
-      const myNights = empTotalNights[eid] || 0;
+      const eid        = emp._id.toString();
+      const myHours    = empTotalHours[eid]   || 0;
+      const myNights   = empTotalNights[eid]   || 0;
       const myWeekends = empTotalWeekends[eid] || 0;
-      const totalDays = empTotalShiftsCount[eid] || 1;
+      const totalD     = empTotalShiftsCount[eid] || 1;
       const prefMatches = empPreferenceMatches[eid] || 0;
 
-      // 1. Workload balance score (closer to 40 hours = higher score)
       const workloadScore = Math.max(60, Math.min(100, Math.round(100 - Math.abs(myHours - meanHours) * 3)));
-      // 2. Night shift balance score
-      const nightScore = Math.max(65, Math.min(100, Math.round(100 - Math.abs(myNights - meanNights) * 6)));
-      // 3. Weekend balance score
-      const weekendScore = Math.max(70, Math.min(100, Math.round(100 - (myWeekends > 2 ? (myWeekends - 2) * 8 : 0))));
-      // 4. Preference satisfaction score
-      const prefScore = Math.max(60, Math.min(100, Math.round((prefMatches / Math.max(1, totalDays - 2)) * 100)));
+      const nightScore    = Math.max(65, Math.min(100, Math.round(100 - Math.abs(myNights - meanNights) * 6)));
+      const weekendScore  = Math.max(70, Math.min(100, Math.round(100 - (myWeekends > 2 ? (myWeekends - 2) * 8 : 0))));
+      const prefScore     = Math.max(60, Math.min(100, Math.round((prefMatches / Math.max(1, totalD - 2)) * 100)));
+      const overallScore  = Math.round(workloadScore * 0.40 + nightScore * 0.25 + weekendScore * 0.15 + prefScore * 0.20);
 
-      // Priority 1 weighted overall fairness score:
-      const overallScore = Math.round(workloadScore * 0.40 + nightScore * 0.25 + weekendScore * 0.15 + prefScore * 0.20);
-
-      emp.weeklyHours = myHours;
-      emp.nightShiftsThisMonth = myNights;
+      emp.weeklyHours            = myHours;
+      emp.nightShiftsThisMonth   = myNights;
       emp.weekendShiftsThisMonth = myWeekends;
       emp.fairnessScore = {
-        overall: overallScore,
-        workloadBalance: workloadScore,
-        nightShiftBalance: nightScore,
-        weekendBalance: weekendScore,
+        overall:              overallScore,
+        workloadBalance:      workloadScore,
+        nightShiftBalance:    nightScore,
+        weekendBalance:       weekendScore,
         preferenceSatisfaction: prefScore,
       };
 

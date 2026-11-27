@@ -38,32 +38,41 @@ export default function EmployeeShiftRequests() {
       ]);
       setIncomingSwaps(incoming);
       setSentSwaps(sent);
-      setMyShifts(shifts);
-      setAllShifts(allS);
+      setMyShifts(Array.isArray(shifts) ? shifts.filter((s: any) => s.shiftType !== 'off') : []);
+      setAllShifts(Array.isArray(allS) ? allS : []);
 
       // Filter out current user from colleague list
       const userEmail = (user?.email || '').toLowerCase().trim();
       const userEmpId = user?.employeeId;
       const userId = user?.id;
 
+      // Always prefer live API data; fall back to mock only if API returned nothing
       const rawList = Array.isArray(emps) && emps.length > 0 ? emps : mockEmployees;
       const filteredColleagues = rawList.filter((e: any) => {
         const eId = String(e._id || e.id || '');
         const currentUserId = String(userId || '');
         const eEmail = (e.email || '').toLowerCase().trim();
-        const isMe = (currentUserId && eId === currentUserId) ||
-                     (userEmpId && e.employeeId === userEmpId) ||
-                     (userEmail && eEmail && eEmail === userEmail);
-        return !isMe;
+        const eEmpId = (e.employeeId || '').trim();
+        const isMe =
+          (currentUserId && eId === currentUserId) ||
+          (userEmpId && userEmpId === eEmpId) ||
+          (userEmail && eEmail && eEmail === userEmail);
+        return !isMe && (e.employmentStatus === 'Active' || e.status !== 'Inactive');
       });
 
       setColleagues(filteredColleagues);
 
+      // Auto-select first colleague if none selected yet (don't override user's choice)
       if (filteredColleagues.length > 0) {
-        setSelectedColleagueId(prev => prev && filteredColleagues.some(c => (c._id || c.id) === prev) ? prev : (filteredColleagues[0]._id || filteredColleagues[0].id));
+        setSelectedColleagueId(prev => {
+          const stillValid = prev && filteredColleagues.some(c => String(c._id || c.id) === String(prev));
+          return stillValid ? prev : String(filteredColleagues[0]._id || filteredColleagues[0].id);
+        });
       }
-      if (shifts.length > 0) {
-        setSelectedMyShiftId(prev => prev && shifts.some(s => s._id === prev) ? prev : shifts[0]._id);
+      // Auto-select first own shift
+      const workableShifts = Array.isArray(shifts) ? shifts.filter((s: any) => s.shiftType !== 'off') : [];
+      if (workableShifts.length > 0) {
+        setSelectedMyShiftId(prev => prev && workableShifts.some((s: any) => s._id === prev) ? prev : workableShifts[0]._id);
       }
     } catch (err: any) {
       toast.error(err.message || 'Failed to load requests');

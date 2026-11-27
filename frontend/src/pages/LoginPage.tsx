@@ -74,11 +74,11 @@ export default function LoginPage() {
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
             <Input
               id="email"
-              label="Email / Employee ID"
-              type="email"
-              placeholder="name@fairforce365.com"
+              label="Email or Employee ID"
+              type="text"
+              placeholder="name@company.com or Employee ID (FF-1001)"
               error={errors.email?.message}
-              {...register('email', { required: 'Email is required', pattern: { value: /\S+@\S+\.\S+/, message: 'Invalid email' } })}
+              {...register('email', { required: 'Email or Employee ID is required' })}
             />
             <div>
               <Input
