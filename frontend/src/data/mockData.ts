@@ -1,0 +1,631 @@
+import type {
+  Employee, Department, Shift, LeaveRequest, ShiftSwapRequest,
+  ShiftChangeRequest, Complaint, Notification, ScheduleEntry,
+  OrgSettings, AIRecommendation,
+} from '../types';
+
+// ─── Departments ───────────────────────────────────────────────────────────────
+export const departments: Department[] = [
+  { id: 'dept-1', name: 'Engineering',       headId: 'emp-01', employeeCount: 8, color: '#6366f1' },
+  { id: 'dept-2', name: 'Operations',        headId: 'emp-09', employeeCount: 8, color: '#0ea5e9' },
+  { id: 'dept-3', name: 'Customer Support',  headId: 'emp-17', employeeCount: 6, color: '#10b981' },
+  { id: 'dept-4', name: 'Security',          headId: 'emp-23', employeeCount: 5, color: '#f59e0b' },
+  { id: 'dept-5', name: 'Administration',    headId: 'emp-28', employeeCount: 3, color: '#ef4444' },
+];
+
+// ─── Shifts ────────────────────────────────────────────────────────────────────
+export const shifts: Shift[] = [
+  {
+    id: 'shift-m',
+    name: 'Morning',
+    type: 'morning',
+    startTime: '06:00',
+    endTime: '14:00',
+    durationHours: 8,
+    departmentIds: ['dept-1', 'dept-2', 'dept-3', 'dept-4', 'dept-5'],
+    requiredEmployees: 10,
+    requiredSkills: [],
+    isActive: true,
+    color: '#0ea5e9',
+    bgColor: '#eff6ff',
+  },
+  {
+    id: 'shift-a',
+    name: 'Afternoon',
+    type: 'afternoon',
+    startTime: '14:00',
+    endTime: '22:00',
+    durationHours: 8,
+    departmentIds: ['dept-1', 'dept-2', 'dept-3', 'dept-4', 'dept-5'],
+    requiredEmployees: 8,
+    requiredSkills: [],
+    isActive: true,
+    color: '#f59e0b',
+    bgColor: '#fffbeb',
+  },
+  {
+    id: 'shift-n',
+    name: 'Night',
+    type: 'night',
+    startTime: '22:00',
+    endTime: '06:00',
+    durationHours: 8,
+    departmentIds: ['dept-2', 'dept-3', 'dept-4'],
+    requiredEmployees: 5,
+    requiredSkills: ['security-clearance'],
+    isActive: true,
+    color: '#6366f1',
+    bgColor: '#eef2ff',
+  },
+];
+
+// ─── Employees (30) ────────────────────────────────────────────────────────────
+export const employees: Employee[] = [
+  // Engineering (8)
+  {
+    id: 'emp-01', employeeId: 'FF-1001', name: 'Arjun Mehta', email: 'arjun.mehta@fairforce365.com',
+    phone: '+91-9876543210', role: 'Senior Engineer', departmentId: 'dept-1', departmentName: 'Engineering',
+    status: 'active', joinDate: '2022-03-15', skills: ['React', 'Node.js', 'PostgreSQL'],
+    currentShiftId: 'shift-m', currentShiftName: 'Morning',
+    weeklyHours: 44, nightShiftsThisMonth: 7, weekendShiftsThisMonth: 4, overtimeHours: 4,
+    fairnessScore: { overall: 61, workloadBalance: 55, nightShiftBalance: 42, weekendBalance: 58, preferenceSatisfaction: 70 },
+    preferences: { employeeId: 'emp-01', firstPreference: 'morning', secondPreference: 'afternoon', thirdPreference: 'night', constraints: { avoidConsecutiveNights: true, avoidWeekends: false, avoidOvertime: false, preferFixed: true, preferRotating: false } },
+    leaveBalance: { annual: 8, sick: 6, personal: 2 },
+  },
+  {
+    id: 'emp-02', employeeId: 'FF-1002', name: 'Priya Sharma', email: 'priya.sharma@fairforce365.com',
+    phone: '+91-9876543211', role: 'Software Engineer', departmentId: 'dept-1', departmentName: 'Engineering',
+    status: 'active', joinDate: '2023-01-10', skills: ['React', 'TypeScript'],
+    currentShiftId: 'shift-m', currentShiftName: 'Morning',
+    weeklyHours: 40, nightShiftsThisMonth: 2, weekendShiftsThisMonth: 1, overtimeHours: 0,
+    fairnessScore: { overall: 90, workloadBalance: 92, nightShiftBalance: 94, weekendBalance: 91, preferenceSatisfaction: 83 },
+    preferences: { employeeId: 'emp-02', firstPreference: 'morning', secondPreference: 'afternoon', thirdPreference: 'night', constraints: { avoidConsecutiveNights: true, avoidWeekends: true, avoidOvertime: true, preferFixed: true, preferRotating: false } },
+    leaveBalance: { annual: 12, sick: 6, personal: 3 },
+  },
+  {
+    id: 'emp-03', employeeId: 'FF-1003', name: 'Rahul Nair', email: 'rahul.nair@fairforce365.com',
+    phone: '+91-9876543212', role: 'DevOps Engineer', departmentId: 'dept-1', departmentName: 'Engineering',
+    status: 'active', joinDate: '2021-07-20', skills: ['Docker', 'Kubernetes', 'AWS'],
+    currentShiftId: 'shift-n', currentShiftName: 'Night',
+    weeklyHours: 48, nightShiftsThisMonth: 9, weekendShiftsThisMonth: 5, overtimeHours: 8,
+    fairnessScore: { overall: 48, workloadBalance: 40, nightShiftBalance: 32, weekendBalance: 45, preferenceSatisfaction: 55 },
+    preferences: { employeeId: 'emp-03', firstPreference: 'morning', secondPreference: 'afternoon', thirdPreference: 'night', constraints: { avoidConsecutiveNights: true, avoidWeekends: true, avoidOvertime: true, preferFixed: false, preferRotating: true } },
+    leaveBalance: { annual: 5, sick: 4, personal: 1 },
+  },
+  {
+    id: 'emp-04', employeeId: 'FF-1004', name: 'Sneha Patel', email: 'sneha.patel@fairforce365.com',
+    phone: '+91-9876543213', role: 'QA Engineer', departmentId: 'dept-1', departmentName: 'Engineering',
+    status: 'active', joinDate: '2023-06-01', skills: ['Selenium', 'Jest', 'Cypress'],
+    currentShiftId: 'shift-a', currentShiftName: 'Afternoon',
+    weeklyHours: 40, nightShiftsThisMonth: 3, weekendShiftsThisMonth: 2, overtimeHours: 0,
+    fairnessScore: { overall: 85, workloadBalance: 88, nightShiftBalance: 80, weekendBalance: 87, preferenceSatisfaction: 85 },
+    preferences: { employeeId: 'emp-04', firstPreference: 'afternoon', secondPreference: 'morning', thirdPreference: 'night', constraints: { avoidConsecutiveNights: false, avoidWeekends: false, avoidOvertime: false, preferFixed: false, preferRotating: true } },
+    leaveBalance: { annual: 10, sick: 6, personal: 3 },
+  },
+  {
+    id: 'emp-05', employeeId: 'FF-1005', name: 'Vikram Joshi', email: 'vikram.joshi@fairforce365.com',
+    phone: '+91-9876543214', role: 'Backend Engineer', departmentId: 'dept-1', departmentName: 'Engineering',
+    status: 'on_leave', joinDate: '2022-11-15', skills: ['Node.js', 'PostgreSQL', 'Redis'],
+    currentShiftId: 'shift-m', currentShiftName: 'Morning',
+    weeklyHours: 0, nightShiftsThisMonth: 1, weekendShiftsThisMonth: 0, overtimeHours: 0,
+    fairnessScore: { overall: 88, workloadBalance: 90, nightShiftBalance: 92, weekendBalance: 88, preferenceSatisfaction: 82 },
+    preferences: { employeeId: 'emp-05', firstPreference: 'morning', secondPreference: 'afternoon', thirdPreference: 'night', constraints: { avoidConsecutiveNights: true, avoidWeekends: false, avoidOvertime: false, preferFixed: true, preferRotating: false } },
+    leaveBalance: { annual: 6, sick: 5, personal: 2 },
+  },
+  {
+    id: 'emp-06', employeeId: 'FF-1006', name: 'Anjali Reddy', email: 'anjali.reddy@fairforce365.com',
+    phone: '+91-9876543215', role: 'Frontend Developer', departmentId: 'dept-1', departmentName: 'Engineering',
+    status: 'active', joinDate: '2024-01-08', skills: ['React', 'CSS', 'Figma'],
+    currentShiftId: 'shift-m', currentShiftName: 'Morning',
+    weeklyHours: 40, nightShiftsThisMonth: 1, weekendShiftsThisMonth: 0, overtimeHours: 0,
+    fairnessScore: { overall: 93, workloadBalance: 95, nightShiftBalance: 98, weekendBalance: 98, preferenceSatisfaction: 81 },
+    preferences: { employeeId: 'emp-06', firstPreference: 'morning', secondPreference: 'afternoon', thirdPreference: 'night', constraints: { avoidConsecutiveNights: true, avoidWeekends: true, avoidOvertime: true, preferFixed: true, preferRotating: false } },
+    leaveBalance: { annual: 12, sick: 6, personal: 3 },
+  },
+  {
+    id: 'emp-07', employeeId: 'FF-1007', name: 'Kiran Verma', email: 'kiran.verma@fairforce365.com',
+    phone: '+91-9876543216', role: 'Data Engineer', departmentId: 'dept-1', departmentName: 'Engineering',
+    status: 'active', joinDate: '2022-05-30', skills: ['Python', 'Spark', 'Airflow'],
+    currentShiftId: 'shift-a', currentShiftName: 'Afternoon',
+    weeklyHours: 42, nightShiftsThisMonth: 4, weekendShiftsThisMonth: 3, overtimeHours: 2,
+    fairnessScore: { overall: 79, workloadBalance: 82, nightShiftBalance: 76, weekendBalance: 74, preferenceSatisfaction: 84 },
+    preferences: { employeeId: 'emp-07', firstPreference: 'afternoon', secondPreference: 'morning', thirdPreference: 'night', constraints: { avoidConsecutiveNights: false, avoidWeekends: false, avoidOvertime: false, preferFixed: false, preferRotating: true } },
+    leaveBalance: { annual: 9, sick: 6, personal: 3 },
+  },
+  {
+    id: 'emp-08', employeeId: 'FF-1008', name: 'Neha Kapoor', email: 'neha.kapoor@fairforce365.com',
+    phone: '+91-9876543217', role: 'Security Engineer', departmentId: 'dept-1', departmentName: 'Engineering',
+    status: 'active', joinDate: '2021-09-12', skills: ['security-clearance', 'Penetration Testing', 'SIEM'],
+    currentShiftId: 'shift-n', currentShiftName: 'Night',
+    weeklyHours: 46, nightShiftsThisMonth: 6, weekendShiftsThisMonth: 4, overtimeHours: 6,
+    fairnessScore: { overall: 67, workloadBalance: 65, nightShiftBalance: 60, weekendBalance: 63, preferenceSatisfaction: 80 },
+    preferences: { employeeId: 'emp-08', firstPreference: 'night', secondPreference: 'afternoon', thirdPreference: 'morning', constraints: { avoidConsecutiveNights: false, avoidWeekends: false, avoidOvertime: false, preferFixed: false, preferRotating: true } },
+    leaveBalance: { annual: 7, sick: 4, personal: 2 },
+  },
+
+  // Operations (8)
+  {
+    id: 'emp-09', employeeId: 'FF-2001', name: 'Suresh Kumar', email: 'suresh.kumar@fairforce365.com',
+    phone: '+91-9876543218', role: 'Operations Manager', departmentId: 'dept-2', departmentName: 'Operations',
+    status: 'active', joinDate: '2020-02-01', skills: ['Operations Management', 'Lean', 'Six Sigma'],
+    currentShiftId: 'shift-m', currentShiftName: 'Morning',
+    weeklyHours: 45, nightShiftsThisMonth: 2, weekendShiftsThisMonth: 2, overtimeHours: 5,
+    fairnessScore: { overall: 82, workloadBalance: 78, nightShiftBalance: 88, weekendBalance: 83, preferenceSatisfaction: 79 },
+    preferences: { employeeId: 'emp-09', firstPreference: 'morning', secondPreference: 'afternoon', thirdPreference: 'night', constraints: { avoidConsecutiveNights: true, avoidWeekends: false, avoidOvertime: false, preferFixed: true, preferRotating: false } },
+    leaveBalance: { annual: 10, sick: 6, personal: 3 },
+  },
+  {
+    id: 'emp-10', employeeId: 'FF-2002', name: 'Meera Pillai', email: 'meera.pillai@fairforce365.com',
+    phone: '+91-9876543219', role: 'Operations Analyst', departmentId: 'dept-2', departmentName: 'Operations',
+    status: 'active', joinDate: '2023-03-20', skills: ['Excel', 'Power BI', 'Process Improvement'],
+    currentShiftId: 'shift-a', currentShiftName: 'Afternoon',
+    weeklyHours: 40, nightShiftsThisMonth: 3, weekendShiftsThisMonth: 1, overtimeHours: 0,
+    fairnessScore: { overall: 87, workloadBalance: 90, nightShiftBalance: 84, weekendBalance: 90, preferenceSatisfaction: 84 },
+    preferences: { employeeId: 'emp-10', firstPreference: 'afternoon', secondPreference: 'morning', thirdPreference: 'night', constraints: { avoidConsecutiveNights: false, avoidWeekends: true, avoidOvertime: true, preferFixed: false, preferRotating: true } },
+    leaveBalance: { annual: 11, sick: 6, personal: 3 },
+  },
+  {
+    id: 'emp-11', employeeId: 'FF-2003', name: 'Deepak Singh', email: 'deepak.singh@fairforce365.com',
+    phone: '+91-9876543220', role: 'Logistics Coordinator', departmentId: 'dept-2', departmentName: 'Operations',
+    status: 'active', joinDate: '2022-08-15', skills: ['Supply Chain', 'ERP', 'Logistics'],
+    currentShiftId: 'shift-n', currentShiftName: 'Night',
+    weeklyHours: 48, nightShiftsThisMonth: 10, weekendShiftsThisMonth: 6, overtimeHours: 8,
+    fairnessScore: { overall: 42, workloadBalance: 35, nightShiftBalance: 28, weekendBalance: 38, preferenceSatisfaction: 67 },
+    preferences: { employeeId: 'emp-11', firstPreference: 'morning', secondPreference: 'afternoon', thirdPreference: 'night', constraints: { avoidConsecutiveNights: true, avoidWeekends: true, avoidOvertime: true, preferFixed: false, preferRotating: true } },
+    leaveBalance: { annual: 4, sick: 3, personal: 1 },
+  },
+  {
+    id: 'emp-12', employeeId: 'FF-2004', name: 'Lakshmi Iyer', email: 'lakshmi.iyer@fairforce365.com',
+    phone: '+91-9876543221', role: 'Operations Coordinator', departmentId: 'dept-2', departmentName: 'Operations',
+    status: 'active', joinDate: '2023-09-01', skills: ['Coordination', 'Reporting'],
+    currentShiftId: 'shift-m', currentShiftName: 'Morning',
+    weeklyHours: 40, nightShiftsThisMonth: 2, weekendShiftsThisMonth: 1, overtimeHours: 0,
+    fairnessScore: { overall: 91, workloadBalance: 93, nightShiftBalance: 92, weekendBalance: 90, preferenceSatisfaction: 89 },
+    preferences: { employeeId: 'emp-12', firstPreference: 'morning', secondPreference: 'afternoon', thirdPreference: 'night', constraints: { avoidConsecutiveNights: true, avoidWeekends: true, avoidOvertime: true, preferFixed: true, preferRotating: false } },
+    leaveBalance: { annual: 12, sick: 6, personal: 3 },
+  },
+  {
+    id: 'emp-13', employeeId: 'FF-2005', name: 'Ravi Bhatia', email: 'ravi.bhatia@fairforce365.com',
+    phone: '+91-9876543222', role: 'Shift Supervisor', departmentId: 'dept-2', departmentName: 'Operations',
+    status: 'active', joinDate: '2021-04-10', skills: ['Team Leadership', 'Operations'],
+    currentShiftId: 'shift-n', currentShiftName: 'Night',
+    weeklyHours: 46, nightShiftsThisMonth: 8, weekendShiftsThisMonth: 5, overtimeHours: 6,
+    fairnessScore: { overall: 58, workloadBalance: 52, nightShiftBalance: 50, weekendBalance: 55, preferenceSatisfaction: 75 },
+    preferences: { employeeId: 'emp-13', firstPreference: 'afternoon', secondPreference: 'morning', thirdPreference: 'night', constraints: { avoidConsecutiveNights: true, avoidWeekends: false, avoidOvertime: false, preferFixed: false, preferRotating: true } },
+    leaveBalance: { annual: 7, sick: 5, personal: 2 },
+  },
+  {
+    id: 'emp-14', employeeId: 'FF-2006', name: 'Divya Menon', email: 'divya.menon@fairforce365.com',
+    phone: '+91-9876543223', role: 'Process Analyst', departmentId: 'dept-2', departmentName: 'Operations',
+    status: 'active', joinDate: '2024-02-14', skills: ['Process Mapping', 'Analysis'],
+    currentShiftId: 'shift-a', currentShiftName: 'Afternoon',
+    weeklyHours: 40, nightShiftsThisMonth: 1, weekendShiftsThisMonth: 0, overtimeHours: 0,
+    fairnessScore: { overall: 95, workloadBalance: 96, nightShiftBalance: 97, weekendBalance: 96, preferenceSatisfaction: 91 },
+    preferences: { employeeId: 'emp-14', firstPreference: 'afternoon', secondPreference: 'morning', thirdPreference: 'night', constraints: { avoidConsecutiveNights: true, avoidWeekends: true, avoidOvertime: true, preferFixed: true, preferRotating: false } },
+    leaveBalance: { annual: 12, sick: 6, personal: 3 },
+  },
+  {
+    id: 'emp-15', employeeId: 'FF-2007', name: 'Sanjay Tiwari', email: 'sanjay.tiwari@fairforce365.com',
+    phone: '+91-9876543224', role: 'Inventory Manager', departmentId: 'dept-2', departmentName: 'Operations',
+    status: 'active', joinDate: '2022-01-20', skills: ['Inventory', 'WMS', 'Barcode Systems'],
+    currentShiftId: 'shift-m', currentShiftName: 'Morning',
+    weeklyHours: 42, nightShiftsThisMonth: 3, weekendShiftsThisMonth: 2, overtimeHours: 2,
+    fairnessScore: { overall: 83, workloadBalance: 85, nightShiftBalance: 82, weekendBalance: 80, preferenceSatisfaction: 85 },
+    preferences: { employeeId: 'emp-15', firstPreference: 'morning', secondPreference: 'afternoon', thirdPreference: 'night', constraints: { avoidConsecutiveNights: false, avoidWeekends: false, avoidOvertime: false, preferFixed: true, preferRotating: false } },
+    leaveBalance: { annual: 9, sick: 6, personal: 3 },
+  },
+  {
+    id: 'emp-16', employeeId: 'FF-2008', name: 'Pooja Ghosh', email: 'pooja.ghosh@fairforce365.com',
+    phone: '+91-9876543225', role: 'Operations Specialist', departmentId: 'dept-2', departmentName: 'Operations',
+    status: 'inactive', joinDate: '2023-05-15', skills: ['Reporting', 'MS Office'],
+    currentShiftId: undefined, currentShiftName: undefined,
+    weeklyHours: 0, nightShiftsThisMonth: 0, weekendShiftsThisMonth: 0, overtimeHours: 0,
+    fairnessScore: { overall: 80, workloadBalance: 82, nightShiftBalance: 85, weekendBalance: 80, preferenceSatisfaction: 73 },
+    preferences: undefined,
+    leaveBalance: { annual: 10, sick: 6, personal: 3 },
+  },
+
+  // Customer Support (6)
+  {
+    id: 'emp-17', employeeId: 'FF-3001', name: 'Alex Fernandez', email: 'alex.fernandez@fairforce365.com',
+    phone: '+91-9876543226', role: 'Support Manager', departmentId: 'dept-3', departmentName: 'Customer Support',
+    status: 'active', joinDate: '2021-06-01', skills: ['Customer Service', 'CRM', 'Team Leadership'],
+    currentShiftId: 'shift-n', currentShiftName: 'Night',
+    weeklyHours: 40, nightShiftsThisMonth: 3, weekendShiftsThisMonth: 2, overtimeHours: 0,
+    fairnessScore: { overall: 86, workloadBalance: 88, nightShiftBalance: 82, weekendBalance: 88, preferenceSatisfaction: 86 },
+    preferences: { employeeId: 'emp-17', firstPreference: 'morning', secondPreference: 'afternoon', thirdPreference: 'night', constraints: { avoidConsecutiveNights: true, avoidWeekends: false, avoidOvertime: false, preferFixed: true, preferRotating: false } },
+    leaveBalance: { annual: 10, sick: 6, personal: 3 },
+  },
+  {
+    id: 'emp-18', employeeId: 'FF-3002', name: 'Kavya Nambiar', email: 'kavya.nambiar@fairforce365.com',
+    phone: '+91-9876543227', role: 'Support Specialist', departmentId: 'dept-3', departmentName: 'Customer Support',
+    status: 'active', joinDate: '2023-08-10', skills: ['Customer Service', 'Zendesk'],
+    currentShiftId: 'shift-m', currentShiftName: 'Morning',
+    weeklyHours: 40, nightShiftsThisMonth: 2, weekendShiftsThisMonth: 1, overtimeHours: 0,
+    fairnessScore: { overall: 90, workloadBalance: 91, nightShiftBalance: 92, weekendBalance: 90, preferenceSatisfaction: 87 },
+    preferences: { employeeId: 'emp-18', firstPreference: 'morning', secondPreference: 'afternoon', thirdPreference: 'night', constraints: { avoidConsecutiveNights: true, avoidWeekends: true, avoidOvertime: true, preferFixed: true, preferRotating: false } },
+    leaveBalance: { annual: 12, sick: 6, personal: 3 },
+  },
+  {
+    id: 'emp-19', employeeId: 'FF-3003', name: 'Harish Babu', email: 'harish.babu@fairforce365.com',
+    phone: '+91-9876543228', role: 'Support Agent', departmentId: 'dept-3', departmentName: 'Customer Support',
+    status: 'active', joinDate: '2024-03-01', skills: ['Customer Service', 'Multitasking'],
+    currentShiftId: 'shift-a', currentShiftName: 'Afternoon',
+    weeklyHours: 40, nightShiftsThisMonth: 2, weekendShiftsThisMonth: 2, overtimeHours: 0,
+    fairnessScore: { overall: 88, workloadBalance: 90, nightShiftBalance: 88, weekendBalance: 86, preferenceSatisfaction: 88 },
+    preferences: { employeeId: 'emp-19', firstPreference: 'afternoon', secondPreference: 'morning', thirdPreference: 'night', constraints: { avoidConsecutiveNights: false, avoidWeekends: false, avoidOvertime: false, preferFixed: false, preferRotating: true } },
+    leaveBalance: { annual: 12, sick: 6, personal: 3 },
+  },
+  {
+    id: 'emp-20', employeeId: 'FF-3004', name: 'Shreya Dasgupta', email: 'shreya.dasgupta@fairforce365.com',
+    phone: '+91-9876543229', role: 'Technical Support', departmentId: 'dept-3', departmentName: 'Customer Support',
+    status: 'active', joinDate: '2022-10-10', skills: ['Technical Troubleshooting', 'JIRA'],
+    currentShiftId: 'shift-n', currentShiftName: 'Night',
+    weeklyHours: 46, nightShiftsThisMonth: 8, weekendShiftsThisMonth: 5, overtimeHours: 6,
+    fairnessScore: { overall: 56, workloadBalance: 50, nightShiftBalance: 48, weekendBalance: 55, preferenceSatisfaction: 71 },
+    preferences: { employeeId: 'emp-20', firstPreference: 'morning', secondPreference: 'afternoon', thirdPreference: 'night', constraints: { avoidConsecutiveNights: true, avoidWeekends: true, avoidOvertime: true, preferFixed: false, preferRotating: true } },
+    leaveBalance: { annual: 5, sick: 3, personal: 1 },
+  },
+  {
+    id: 'emp-21', employeeId: 'FF-3005', name: 'Ritu Aggarwal', email: 'ritu.aggarwal@fairforce365.com',
+    phone: '+91-9876543230', role: 'Customer Success', departmentId: 'dept-3', departmentName: 'Customer Support',
+    status: 'active', joinDate: '2023-11-20', skills: ['Customer Success', 'Onboarding'],
+    currentShiftId: 'shift-m', currentShiftName: 'Morning',
+    weeklyHours: 40, nightShiftsThisMonth: 1, weekendShiftsThisMonth: 0, overtimeHours: 0,
+    fairnessScore: { overall: 94, workloadBalance: 96, nightShiftBalance: 96, weekendBalance: 95, preferenceSatisfaction: 89 },
+    preferences: { employeeId: 'emp-21', firstPreference: 'morning', secondPreference: 'afternoon', thirdPreference: 'night', constraints: { avoidConsecutiveNights: true, avoidWeekends: true, avoidOvertime: true, preferFixed: true, preferRotating: false } },
+    leaveBalance: { annual: 12, sick: 6, personal: 3 },
+  },
+  {
+    id: 'emp-22', employeeId: 'FF-3006', name: 'Manish Roy', email: 'manish.roy@fairforce365.com',
+    phone: '+91-9876543231', role: 'Support Lead', departmentId: 'dept-3', departmentName: 'Customer Support',
+    status: 'active', joinDate: '2021-12-05', skills: ['Team Leadership', 'Customer Service', 'KPI Management'],
+    currentShiftId: 'shift-a', currentShiftName: 'Afternoon',
+    weeklyHours: 42, nightShiftsThisMonth: 4, weekendShiftsThisMonth: 3, overtimeHours: 2,
+    fairnessScore: { overall: 78, workloadBalance: 80, nightShiftBalance: 75, weekendBalance: 74, preferenceSatisfaction: 83 },
+    preferences: { employeeId: 'emp-22', firstPreference: 'afternoon', secondPreference: 'morning', thirdPreference: 'night', constraints: { avoidConsecutiveNights: false, avoidWeekends: false, avoidOvertime: false, preferFixed: false, preferRotating: true } },
+    leaveBalance: { annual: 8, sick: 6, personal: 3 },
+  },
+
+  // Security (5)
+  {
+    id: 'emp-23', employeeId: 'FF-4001', name: 'Vijay Krishnamurthy', email: 'vijay.k@fairforce365.com',
+    phone: '+91-9876543232', role: 'Security Head', departmentId: 'dept-4', departmentName: 'Security',
+    status: 'active', joinDate: '2019-08-01', skills: ['security-clearance', 'CCTV', 'Access Control', 'Crisis Management'],
+    currentShiftId: 'shift-m', currentShiftName: 'Morning',
+    weeklyHours: 44, nightShiftsThisMonth: 4, weekendShiftsThisMonth: 3, overtimeHours: 4,
+    fairnessScore: { overall: 77, workloadBalance: 79, nightShiftBalance: 73, weekendBalance: 72, preferenceSatisfaction: 84 },
+    preferences: { employeeId: 'emp-23', firstPreference: 'morning', secondPreference: 'afternoon', thirdPreference: 'night', constraints: { avoidConsecutiveNights: true, avoidWeekends: false, avoidOvertime: false, preferFixed: true, preferRotating: false } },
+    leaveBalance: { annual: 8, sick: 6, personal: 2 },
+  },
+  {
+    id: 'emp-24', employeeId: 'FF-4002', name: 'Balaji Rajan', email: 'balaji.rajan@fairforce365.com',
+    phone: '+91-9876543233', role: 'Security Officer', departmentId: 'dept-4', departmentName: 'Security',
+    status: 'active', joinDate: '2022-03-10', skills: ['security-clearance', 'Physical Security', 'Incident Response'],
+    currentShiftId: 'shift-n', currentShiftName: 'Night',
+    weeklyHours: 48, nightShiftsThisMonth: 11, weekendShiftsThisMonth: 7, overtimeHours: 8,
+    fairnessScore: { overall: 38, workloadBalance: 30, nightShiftBalance: 22, weekendBalance: 32, preferenceSatisfaction: 68 },
+    preferences: { employeeId: 'emp-24', firstPreference: 'morning', secondPreference: 'afternoon', thirdPreference: 'night', constraints: { avoidConsecutiveNights: true, avoidWeekends: true, avoidOvertime: true, preferFixed: false, preferRotating: true } },
+    leaveBalance: { annual: 3, sick: 2, personal: 0 },
+  },
+  {
+    id: 'emp-25', employeeId: 'FF-4003', name: 'Ganesh Murugan', email: 'ganesh.murugan@fairforce365.com',
+    phone: '+91-9876543234', role: 'Security Officer', departmentId: 'dept-4', departmentName: 'Security',
+    status: 'active', joinDate: '2021-11-15', skills: ['security-clearance', 'Patrolling', 'Fire Safety'],
+    currentShiftId: 'shift-n', currentShiftName: 'Night',
+    weeklyHours: 46, nightShiftsThisMonth: 9, weekendShiftsThisMonth: 6, overtimeHours: 6,
+    fairnessScore: { overall: 52, workloadBalance: 48, nightShiftBalance: 44, weekendBalance: 50, preferenceSatisfaction: 66 },
+    preferences: { employeeId: 'emp-25', firstPreference: 'afternoon', secondPreference: 'morning', thirdPreference: 'night', constraints: { avoidConsecutiveNights: true, avoidWeekends: false, avoidOvertime: false, preferFixed: false, preferRotating: true } },
+    leaveBalance: { annual: 5, sick: 4, personal: 1 },
+  },
+  {
+    id: 'emp-26', employeeId: 'FF-4004', name: 'Saravanan Natarajan', email: 'saravanan.n@fairforce365.com',
+    phone: '+91-9876543235', role: 'Security Guard', departmentId: 'dept-4', departmentName: 'Security',
+    status: 'active', joinDate: '2023-07-01', skills: ['security-clearance', 'Surveillance'],
+    currentShiftId: 'shift-a', currentShiftName: 'Afternoon',
+    weeklyHours: 40, nightShiftsThisMonth: 2, weekendShiftsThisMonth: 2, overtimeHours: 0,
+    fairnessScore: { overall: 89, workloadBalance: 90, nightShiftBalance: 88, weekendBalance: 88, preferenceSatisfaction: 90 },
+    preferences: { employeeId: 'emp-26', firstPreference: 'afternoon', secondPreference: 'morning', thirdPreference: 'night', constraints: { avoidConsecutiveNights: false, avoidWeekends: false, avoidOvertime: false, preferFixed: false, preferRotating: true } },
+    leaveBalance: { annual: 11, sick: 6, personal: 3 },
+  },
+  {
+    id: 'emp-27', employeeId: 'FF-4005', name: 'Muthu Krishnan', email: 'muthu.krishnan@fairforce365.com',
+    phone: '+91-9876543236', role: 'Security Guard', departmentId: 'dept-4', departmentName: 'Security',
+    status: 'active', joinDate: '2024-01-15', skills: ['security-clearance', 'Gate Management'],
+    currentShiftId: 'shift-m', currentShiftName: 'Morning',
+    weeklyHours: 40, nightShiftsThisMonth: 1, weekendShiftsThisMonth: 1, overtimeHours: 0,
+    fairnessScore: { overall: 92, workloadBalance: 93, nightShiftBalance: 95, weekendBalance: 93, preferenceSatisfaction: 87 },
+    preferences: { employeeId: 'emp-27', firstPreference: 'morning', secondPreference: 'afternoon', thirdPreference: 'night', constraints: { avoidConsecutiveNights: true, avoidWeekends: true, avoidOvertime: true, preferFixed: true, preferRotating: false } },
+    leaveBalance: { annual: 12, sick: 6, personal: 3 },
+  },
+
+  // Administration (3)
+  {
+    id: 'emp-28', employeeId: 'FF-5001', name: 'Sunita Agarwal', email: 'sunita.agarwal@fairforce365.com',
+    phone: '+91-9876543237', role: 'Admin Manager', departmentId: 'dept-5', departmentName: 'Administration',
+    status: 'active', joinDate: '2020-09-01', skills: ['Administration', 'HR', 'Compliance'],
+    currentShiftId: 'shift-m', currentShiftName: 'Morning',
+    weeklyHours: 40, nightShiftsThisMonth: 0, weekendShiftsThisMonth: 0, overtimeHours: 0,
+    fairnessScore: { overall: 97, workloadBalance: 98, nightShiftBalance: 100, weekendBalance: 100, preferenceSatisfaction: 90 },
+    preferences: { employeeId: 'emp-28', firstPreference: 'morning', secondPreference: 'afternoon', thirdPreference: 'night', constraints: { avoidConsecutiveNights: true, avoidWeekends: true, avoidOvertime: true, preferFixed: true, preferRotating: false } },
+    leaveBalance: { annual: 12, sick: 6, personal: 3 },
+  },
+  {
+    id: 'emp-29', employeeId: 'FF-5002', name: 'Geeta Rao', email: 'geeta.rao@fairforce365.com',
+    phone: '+91-9876543238', role: 'HR Coordinator', departmentId: 'dept-5', departmentName: 'Administration',
+    status: 'active', joinDate: '2022-06-15', skills: ['HR', 'Recruitment', 'Payroll'],
+    currentShiftId: 'shift-m', currentShiftName: 'Morning',
+    weeklyHours: 40, nightShiftsThisMonth: 0, weekendShiftsThisMonth: 0, overtimeHours: 0,
+    fairnessScore: { overall: 96, workloadBalance: 97, nightShiftBalance: 100, weekendBalance: 100, preferenceSatisfaction: 87 },
+    preferences: { employeeId: 'emp-29', firstPreference: 'morning', secondPreference: 'afternoon', thirdPreference: 'night', constraints: { avoidConsecutiveNights: true, avoidWeekends: true, avoidOvertime: true, preferFixed: true, preferRotating: false } },
+    leaveBalance: { annual: 11, sick: 6, personal: 3 },
+  },
+  {
+    id: 'emp-30', employeeId: 'FF-5003', name: 'Naresh Pillai', email: 'naresh.pillai@fairforce365.com',
+    phone: '+91-9876543239', role: 'Office Administrator', departmentId: 'dept-5', departmentName: 'Administration',
+    status: 'active', joinDate: '2023-04-01', skills: ['Administration', 'Documentation', 'Vendor Management'],
+    currentShiftId: 'shift-m', currentShiftName: 'Morning',
+    weeklyHours: 40, nightShiftsThisMonth: 0, weekendShiftsThisMonth: 0, overtimeHours: 0,
+    fairnessScore: { overall: 94, workloadBalance: 95, nightShiftBalance: 100, weekendBalance: 100, preferenceSatisfaction: 81 },
+    preferences: { employeeId: 'emp-30', firstPreference: 'morning', secondPreference: 'afternoon', thirdPreference: 'night', constraints: { avoidConsecutiveNights: true, avoidWeekends: true, avoidOvertime: true, preferFixed: true, preferRotating: false } },
+    leaveBalance: { annual: 12, sick: 6, personal: 3 },
+  },
+];
+
+// ─── Schedule Data ──────────────────────────────────────────────────────────────
+const today = new Date('2026-08-10');
+const getDate = (offset: number) => {
+  const d = new Date(today);
+  d.setDate(d.getDate() + offset);
+  return d.toISOString().split('T')[0];
+};
+
+export const scheduleEntries: ScheduleEntry[] = [
+  // Alex (emp-17) - next 7 days
+  { id: 's1',  employeeId: 'emp-17', employeeName: 'Alex Fernandez', date: getDate(0),  shiftId: 'shift-n', shiftType: 'night',     shiftName: 'Night',     departmentId: 'dept-3' },
+  { id: 's2',  employeeId: 'emp-17', employeeName: 'Alex Fernandez', date: getDate(1),  shiftId: 'shift-m', shiftType: 'morning',   shiftName: 'Morning',   departmentId: 'dept-3' },
+  { id: 's3',  employeeId: 'emp-17', employeeName: 'Alex Fernandez', date: getDate(2),  shiftId: 'shift-m', shiftType: 'morning',   shiftName: 'Morning',   departmentId: 'dept-3' },
+  { id: 's4',  employeeId: 'emp-17', employeeName: 'Alex Fernandez', date: getDate(3),  shiftId: null,      shiftType: 'off',       shiftName: 'Off',       departmentId: 'dept-3' },
+  { id: 's5',  employeeId: 'emp-17', employeeName: 'Alex Fernandez', date: getDate(4),  shiftId: 'shift-a', shiftType: 'afternoon', shiftName: 'Afternoon', departmentId: 'dept-3' },
+  { id: 's6',  employeeId: 'emp-17', employeeName: 'Alex Fernandez', date: getDate(5),  shiftId: 'shift-n', shiftType: 'night',     shiftName: 'Night',     departmentId: 'dept-3' },
+  { id: 's7',  employeeId: 'emp-17', employeeName: 'Alex Fernandez', date: getDate(6),  shiftId: 'shift-n', shiftType: 'night',     shiftName: 'Night',     departmentId: 'dept-3' },
+  // Arjun (emp-01)
+  { id: 's8',  employeeId: 'emp-01', employeeName: 'Arjun Mehta',    date: getDate(0),  shiftId: 'shift-m', shiftType: 'morning',   shiftName: 'Morning',   departmentId: 'dept-1' },
+  { id: 's9',  employeeId: 'emp-01', employeeName: 'Arjun Mehta',    date: getDate(1),  shiftId: 'shift-n', shiftType: 'night',     shiftName: 'Night',     departmentId: 'dept-1', isConflict: true },
+  { id: 's10', employeeId: 'emp-01', employeeName: 'Arjun Mehta',    date: getDate(2),  shiftId: 'shift-n', shiftType: 'night',     shiftName: 'Night',     departmentId: 'dept-1' },
+  { id: 's11', employeeId: 'emp-01', employeeName: 'Arjun Mehta',    date: getDate(3),  shiftId: 'shift-n', shiftType: 'night',     shiftName: 'Night',     departmentId: 'dept-1' },
+  { id: 's12', employeeId: 'emp-01', employeeName: 'Arjun Mehta',    date: getDate(4),  shiftId: null,      shiftType: 'off',       shiftName: 'Off',       departmentId: 'dept-1' },
+  { id: 's13', employeeId: 'emp-01', employeeName: 'Arjun Mehta',    date: getDate(5),  shiftId: 'shift-m', shiftType: 'morning',   shiftName: 'Morning',   departmentId: 'dept-1' },
+  { id: 's14', employeeId: 'emp-01', employeeName: 'Arjun Mehta',    date: getDate(6),  shiftId: 'shift-m', shiftType: 'morning',   shiftName: 'Morning',   departmentId: 'dept-1' },
+  // Rahul (emp-03)
+  { id: 's15', employeeId: 'emp-03', employeeName: 'Rahul Nair',     date: getDate(0),  shiftId: 'shift-n', shiftType: 'night',     shiftName: 'Night',     departmentId: 'dept-1' },
+  { id: 's16', employeeId: 'emp-03', employeeName: 'Rahul Nair',     date: getDate(1),  shiftId: 'shift-n', shiftType: 'night',     shiftName: 'Night',     departmentId: 'dept-1' },
+  { id: 's17', employeeId: 'emp-03', employeeName: 'Rahul Nair',     date: getDate(2),  shiftId: 'shift-n', shiftType: 'night',     shiftName: 'Night',     departmentId: 'dept-1' },
+  { id: 's18', employeeId: 'emp-03', employeeName: 'Rahul Nair',     date: getDate(3),  shiftId: null,      shiftType: 'off',       shiftName: 'Off',       departmentId: 'dept-1' },
+  { id: 's19', employeeId: 'emp-03', employeeName: 'Rahul Nair',     date: getDate(4),  shiftId: 'shift-n', shiftType: 'night',     shiftName: 'Night',     departmentId: 'dept-1' },
+  { id: 's20', employeeId: 'emp-03', employeeName: 'Rahul Nair',     date: getDate(5),  shiftId: 'shift-n', shiftType: 'night',     shiftName: 'Night',     departmentId: 'dept-1' },
+  { id: 's21', employeeId: 'emp-03', employeeName: 'Rahul Nair',     date: getDate(6),  shiftId: 'shift-a', shiftType: 'afternoon', shiftName: 'Afternoon', departmentId: 'dept-1' },
+  // Deepak (emp-11)
+  { id: 's22', employeeId: 'emp-11', employeeName: 'Deepak Singh',   date: getDate(0),  shiftId: 'shift-n', shiftType: 'night',     shiftName: 'Night',     departmentId: 'dept-2' },
+  { id: 's23', employeeId: 'emp-11', employeeName: 'Deepak Singh',   date: getDate(1),  shiftId: 'shift-n', shiftType: 'night',     shiftName: 'Night',     departmentId: 'dept-2' },
+  { id: 's24', employeeId: 'emp-11', employeeName: 'Deepak Singh',   date: getDate(2),  shiftId: 'shift-n', shiftType: 'night',     shiftName: 'Night',     departmentId: 'dept-2' },
+  { id: 's25', employeeId: 'emp-11', employeeName: 'Deepak Singh',   date: getDate(3),  shiftId: 'shift-n', shiftType: 'night',     shiftName: 'Night',     departmentId: 'dept-2' },
+  { id: 's26', employeeId: 'emp-11', employeeName: 'Deepak Singh',   date: getDate(4),  shiftId: null,      shiftType: 'off',       shiftName: 'Off',       departmentId: 'dept-2' },
+  { id: 's27', employeeId: 'emp-11', employeeName: 'Deepak Singh',   date: getDate(5),  shiftId: 'shift-n', shiftType: 'night',     shiftName: 'Night',     departmentId: 'dept-2' },
+  { id: 's28', employeeId: 'emp-11', employeeName: 'Deepak Singh',   date: getDate(6),  shiftId: 'shift-n', shiftType: 'night',     shiftName: 'Night',     departmentId: 'dept-2' },
+  // Priya (emp-02)
+  { id: 's29', employeeId: 'emp-02', employeeName: 'Priya Sharma',   date: getDate(0),  shiftId: 'shift-m', shiftType: 'morning',   shiftName: 'Morning',   departmentId: 'dept-1' },
+  { id: 's30', employeeId: 'emp-02', employeeName: 'Priya Sharma',   date: getDate(1),  shiftId: 'shift-m', shiftType: 'morning',   shiftName: 'Morning',   departmentId: 'dept-1' },
+  { id: 's31', employeeId: 'emp-02', employeeName: 'Priya Sharma',   date: getDate(2),  shiftId: null,      shiftType: 'off',       shiftName: 'Off',       departmentId: 'dept-1' },
+  { id: 's32', employeeId: 'emp-02', employeeName: 'Priya Sharma',   date: getDate(3),  shiftId: 'shift-m', shiftType: 'morning',   shiftName: 'Morning',   departmentId: 'dept-1' },
+  { id: 's33', employeeId: 'emp-02', employeeName: 'Priya Sharma',   date: getDate(4),  shiftId: 'shift-m', shiftType: 'morning',   shiftName: 'Morning',   departmentId: 'dept-1' },
+  { id: 's34', employeeId: 'emp-02', employeeName: 'Priya Sharma',   date: getDate(5),  shiftId: null,      shiftType: 'off',       shiftName: 'Off',       departmentId: 'dept-1' },
+  { id: 's35', employeeId: 'emp-02', employeeName: 'Priya Sharma',   date: getDate(6),  shiftId: null,      shiftType: 'off',       shiftName: 'Off',       departmentId: 'dept-1' },
+  // Balaji (emp-24) - on leave but scheduled (conflict!)
+  { id: 's36', employeeId: 'emp-24', employeeName: 'Balaji Rajan',   date: getDate(0),  shiftId: 'shift-n', shiftType: 'night',     shiftName: 'Night',     departmentId: 'dept-4', isConflict: true },
+  { id: 's37', employeeId: 'emp-24', employeeName: 'Balaji Rajan',   date: getDate(1),  shiftId: 'shift-n', shiftType: 'night',     shiftName: 'Night',     departmentId: 'dept-4', isConflict: true },
+  { id: 's38', employeeId: 'emp-24', employeeName: 'Balaji Rajan',   date: getDate(2),  shiftId: 'shift-n', shiftType: 'night',     shiftName: 'Night',     departmentId: 'dept-4' },
+  { id: 's39', employeeId: 'emp-24', employeeName: 'Balaji Rajan',   date: getDate(3),  shiftId: null,      shiftType: 'off',       shiftName: 'Off',       departmentId: 'dept-4' },
+  { id: 's40', employeeId: 'emp-24', employeeName: 'Balaji Rajan',   date: getDate(4),  shiftId: 'shift-n', shiftType: 'night',     shiftName: 'Night',     departmentId: 'dept-4' },
+  { id: 's41', employeeId: 'emp-24', employeeName: 'Balaji Rajan',   date: getDate(5),  shiftId: 'shift-n', shiftType: 'night',     shiftName: 'Night',     departmentId: 'dept-4' },
+  { id: 's42', employeeId: 'emp-24', employeeName: 'Balaji Rajan',   date: getDate(6),  shiftId: 'shift-n', shiftType: 'night',     shiftName: 'Night',     departmentId: 'dept-4' },
+];
+
+// ─── Leave Requests ─────────────────────────────────────────────────────────────
+export const leaveRequests: LeaveRequest[] = [
+  { id: 'lr-01', employeeId: 'emp-05', employeeName: 'Vikram Joshi',       departmentName: 'Engineering',    leaveType: 'sick',     startDate: '2026-08-05', endDate: '2026-08-12', days: 6, reason: 'Medical procedure recovery.', status: 'approved', appliedDate: '2026-08-04', reviewedBy: 'Geeta Rao', hasShiftConflict: false },
+  { id: 'lr-02', employeeId: 'emp-24', employeeName: 'Balaji Rajan',       departmentName: 'Security',       leaveType: 'personal', startDate: '2026-08-10', endDate: '2026-08-11', days: 2, reason: 'Family event.', status: 'approved', appliedDate: '2026-08-08', reviewedBy: 'Geeta Rao', hasShiftConflict: true,  conflictingShifts: ['Night Shift Aug 10', 'Night Shift Aug 11'] },
+  { id: 'lr-03', employeeId: 'emp-11', employeeName: 'Deepak Singh',       departmentName: 'Operations',     leaveType: 'annual',   startDate: '2026-08-20', endDate: '2026-08-25', days: 4, reason: 'Vacation.', status: 'pending',  appliedDate: '2026-08-09', hasShiftConflict: true, conflictingShifts: ['Night Shift Aug 20', 'Night Shift Aug 21', 'Night Shift Aug 22'] },
+  { id: 'lr-04', employeeId: 'emp-20', employeeName: 'Shreya Dasgupta',    departmentName: 'Customer Support',leaveType: 'sick',     startDate: '2026-08-15', endDate: '2026-08-16', days: 2, reason: 'Flu.', status: 'pending', appliedDate: '2026-08-09', hasShiftConflict: false },
+  { id: 'lr-05', employeeId: 'emp-01', employeeName: 'Arjun Mehta',        departmentName: 'Engineering',    leaveType: 'annual',   startDate: '2026-08-28', endDate: '2026-09-02', days: 4, reason: 'Annual family holiday.', status: 'pending', appliedDate: '2026-08-09', hasShiftConflict: false },
+  { id: 'lr-06', employeeId: 'emp-13', employeeName: 'Ravi Bhatia',        departmentName: 'Operations',     leaveType: 'personal', startDate: '2026-08-14', endDate: '2026-08-14', days: 1, reason: 'Personal errands.', status: 'pending', appliedDate: '2026-08-09', hasShiftConflict: true, conflictingShifts: ['Night Shift Aug 14'] },
+  { id: 'lr-07', employeeId: 'emp-07', employeeName: 'Kiran Verma',        departmentName: 'Engineering',    leaveType: 'annual',   startDate: '2026-09-01', endDate: '2026-09-05', days: 5, reason: 'International trip.', status: 'pending', appliedDate: '2026-08-08', hasShiftConflict: false },
+  { id: 'lr-08', employeeId: 'emp-18', employeeName: 'Kavya Nambiar',      departmentName: 'Customer Support',leaveType: 'sick',     startDate: '2026-08-11', endDate: '2026-08-11', days: 1, reason: 'Not feeling well.', status: 'pending', appliedDate: '2026-08-09', hasShiftConflict: false },
+  { id: 'lr-09', employeeId: 'emp-03', employeeName: 'Rahul Nair',         departmentName: 'Engineering',    leaveType: 'annual',   startDate: '2026-07-15', endDate: '2026-07-19', days: 5, reason: 'Vacation.', status: 'approved', appliedDate: '2026-07-10', reviewedBy: 'Geeta Rao', hasShiftConflict: false },
+  { id: 'lr-10', employeeId: 'emp-25', employeeName: 'Ganesh Murugan',     departmentName: 'Security',       leaveType: 'personal', startDate: '2026-08-19', endDate: '2026-08-19', days: 1, reason: 'Family commitment.', status: 'rejected', appliedDate: '2026-08-07', reviewedBy: 'Geeta Rao', reviewNote: 'Critical night shift coverage required.', hasShiftConflict: true, conflictingShifts: ['Night Shift Aug 19'] },
+];
+
+// ─── Shift Swap Requests ─────────────────────────────────────────────────────
+export const shiftSwapRequests: ShiftSwapRequest[] = [
+  {
+    id: 'ssr-01', requesterId: 'emp-17', requesterName: 'Alex Fernandez',
+    targetEmployeeId: 'emp-18', targetEmployeeName: 'Kavya Nambiar',
+    requesterShiftDate: '2026-08-12', requesterShiftType: 'night',
+    targetShiftDate: '2026-08-12', targetShiftType: 'morning',
+    reason: 'Personal commitment on the night of August 12.',
+    status: 'pending', appliedDate: '2026-08-09',
+    eligibilityChecks: [
+      { label: 'Employee is available', passed: true },
+      { label: 'Required skill matches', passed: true },
+      { label: 'No scheduling conflict', passed: true },
+      { label: 'Rest period maintained (11 hrs)', passed: true },
+    ],
+  },
+  {
+    id: 'ssr-02', requesterId: 'emp-03', requesterName: 'Rahul Nair',
+    targetEmployeeId: 'emp-04', targetEmployeeName: 'Sneha Patel',
+    requesterShiftDate: '2026-08-15', requesterShiftType: 'night',
+    targetShiftDate: '2026-08-15', targetShiftType: 'afternoon',
+    reason: 'Too many consecutive night shifts. Need a break.',
+    status: 'pending', appliedDate: '2026-08-09',
+    eligibilityChecks: [
+      { label: 'Employee is available', passed: true },
+      { label: 'Required skill matches', passed: false },
+      { label: 'No scheduling conflict', passed: true },
+      { label: 'Rest period maintained (11 hrs)', passed: true },
+    ],
+  },
+  {
+    id: 'ssr-03', requesterId: 'emp-11', requesterName: 'Deepak Singh',
+    targetEmployeeId: 'emp-15', targetEmployeeName: 'Sanjay Tiwari',
+    requesterShiftDate: '2026-08-18', requesterShiftType: 'night',
+    targetShiftDate: '2026-08-18', targetShiftType: 'morning',
+    reason: 'Family gathering on the weekend.',
+    status: 'approved', appliedDate: '2026-08-07',
+    eligibilityChecks: [
+      { label: 'Employee is available', passed: true },
+      { label: 'Required skill matches', passed: true },
+      { label: 'No scheduling conflict', passed: true },
+      { label: 'Rest period maintained (11 hrs)', passed: true },
+    ],
+  },
+  {
+    id: 'ssr-04', requesterId: 'emp-13', requesterName: 'Ravi Bhatia',
+    targetEmployeeId: 'emp-09', targetEmployeeName: 'Suresh Kumar',
+    requesterShiftDate: '2026-08-11', requesterShiftType: 'night',
+    targetShiftDate: '2026-08-11', targetShiftType: 'morning',
+    reason: 'Child school event in the morning.',
+    status: 'rejected', appliedDate: '2026-08-06',
+    eligibilityChecks: [
+      { label: 'Employee is available', passed: false },
+      { label: 'Required skill matches', passed: true },
+      { label: 'No scheduling conflict', passed: false },
+      { label: 'Rest period maintained (11 hrs)', passed: true },
+    ],
+  },
+  {
+    id: 'ssr-05', requesterId: 'emp-20', requesterName: 'Shreya Dasgupta',
+    targetEmployeeId: 'emp-22', targetEmployeeName: 'Manish Roy',
+    requesterShiftDate: '2026-08-16', requesterShiftType: 'night',
+    targetShiftDate: '2026-08-16', targetShiftType: 'afternoon',
+    reason: 'Medical appointment early morning after night shift.',
+    status: 'pending', appliedDate: '2026-08-09',
+    eligibilityChecks: [
+      { label: 'Employee is available', passed: true },
+      { label: 'Required skill matches', passed: true },
+      { label: 'No scheduling conflict', passed: true },
+      { label: 'Rest period maintained (11 hrs)', passed: false },
+    ],
+  },
+];
+
+// ─── Shift Change Requests ──────────────────────────────────────────────────
+export const shiftChangeRequests: ShiftChangeRequest[] = [
+  { id: 'scr-01', employeeId: 'emp-01', employeeName: 'Arjun Mehta',    currentShiftDate: '2026-08-13', currentShiftType: 'night',   requestedShiftType: 'morning',   reason: 'I have been assigned night shifts 5 times this month. Requesting a morning shift for recovery.', status: 'pending',  appliedDate: '2026-08-09' },
+  { id: 'scr-02', employeeId: 'emp-25', employeeName: 'Ganesh Murugan', currentShiftDate: '2026-08-14', currentShiftType: 'night',   requestedShiftType: 'afternoon', reason: 'Consecutive nights affecting health.', status: 'pending',  appliedDate: '2026-08-08' },
+  { id: 'scr-03', employeeId: 'emp-07', employeeName: 'Kiran Verma',    currentShiftDate: '2026-08-11', currentShiftType: 'afternoon',requestedShiftType: 'morning',  reason: 'Prefer morning to attend evening classes.', status: 'approved', appliedDate: '2026-08-05', reviewNote: 'Approved. Morning slot available.' },
+];
+
+// ─── Complaints ─────────────────────────────────────────────────────────────
+export const complaints: Complaint[] = [
+  { id: 'cmp-01', employeeId: 'emp-01', employeeName: 'Arjun Mehta',    departmentName: 'Engineering',    category: 'too_many_nights',             description: 'I have been assigned 7 night shifts this month. The team average is 3.4. This is significantly unfair and affecting my health and family life.',         date: '2026-08-08', status: 'open',        priority: 'high',   isAnonymous: false, assignedHR: 'Geeta Rao' },
+  { id: 'cmp-02', employeeId: 'emp-11', employeeName: 'Deepak Singh',   departmentName: 'Operations',     category: 'too_many_nights',             description: 'I have received 10 night shifts this month. My request for a transfer to morning shift has been repeatedly ignored.',                                    date: '2026-08-07', status: 'in_progress', priority: 'high',   isAnonymous: false, assignedHR: 'Geeta Rao' },
+  { id: 'cmp-03', employeeId: 'emp-03', employeeName: 'Rahul Nair',     departmentName: 'Engineering',    category: 'insufficient_rest',           description: 'I am being scheduled for night shifts back to back with less than 8 hours of rest between them. This violates the rest period policy.',                date: '2026-08-06', status: 'open',        priority: 'high',   isAnonymous: false },
+  { id: 'cmp-04', employeeId: 'emp-24', employeeName: 'Anonymous',      departmentName: 'Security',       category: 'unfair_allocation',           description: 'The night shift allocation in Security department is extremely unfair. Some guards are assigned nights every day while others rarely get assigned.', date: '2026-08-05', status: 'open',        priority: 'medium', isAnonymous: true  },
+  { id: 'cmp-05', employeeId: 'emp-20', employeeName: 'Shreya Dasgupta', departmentName: 'Customer Support',category: 'shift_changed_without_notice',description: 'My shift was changed from afternoon to night at 11 PM the previous day. I had no time to arrange childcare.',                                         date: '2026-08-04', status: 'resolved',    priority: 'high',   isAnonymous: false, assignedHR: 'Geeta Rao', resolutionNote: 'Schedule change policy updated. Minimum 48-hour notice required.', resolvedDate: '2026-08-08' },
+  { id: 'cmp-06', employeeId: 'emp-13', employeeName: 'Ravi Bhatia',    departmentName: 'Operations',     category: 'too_many_weekends',           description: 'I have worked the last 5 weekends in a row. Fair rotation is not being applied.',                                                                         date: '2026-08-03', status: 'in_progress', priority: 'medium', isAnonymous: false, assignedHR: 'Sunita Agarwal' },
+  { id: 'cmp-07', employeeId: 'emp-08', employeeName: 'Neha Kapoor',    departmentName: 'Engineering',    category: 'overtime_issue',              description: 'I have accumulated 6 hours of overtime this month with no compensation or adjusted rest days provided.',                                                  date: '2026-08-02', status: 'open',        priority: 'medium', isAnonymous: false },
+  { id: 'cmp-08', employeeId: 'emp-25', employeeName: 'Anonymous',      departmentName: 'Security',       category: 'leave_conflict',              description: 'Leave was approved but shifts were not removed from the schedule, causing confusion and penalties.',                                                        date: '2026-08-01', status: 'resolved',    priority: 'low',    isAnonymous: true,  resolutionNote: 'System error corrected. Leave sync process improved.', resolvedDate: '2026-08-06' },
+];
+
+// ─── Notifications ───────────────────────────────────────────────────────────
+export const notifications: Notification[] = [
+  { id: 'notif-01', userId: 'hr',      type: 'warning', title: 'Night Shift Imbalance',        message: '12 employees have received significantly more night shifts than the team average.',                      isRead: false, createdAt: '2026-08-09T08:00:00Z', link: '/hr/fairness' },
+  { id: 'notif-02', userId: 'hr',      type: 'error',   title: 'Staffing Shortage',            message: 'Night shift tomorrow requires 3 additional employees. Current coverage: 2/5.',                           isRead: false, createdAt: '2026-08-09T07:30:00Z', link: '/hr/schedule' },
+  { id: 'notif-03', userId: 'hr',      type: 'warning', title: 'Leave Conflict Detected',      message: '4 approved leave requests overlap with scheduled shifts. Review required.',                               isRead: false, createdAt: '2026-08-09T07:00:00Z', link: '/hr/leave' },
+  { id: 'notif-04', userId: 'hr',      type: 'info',    title: 'New Leave Requests',           message: '8 new leave requests are awaiting your approval.',                                                        isRead: true,  createdAt: '2026-08-09T06:30:00Z', link: '/hr/leave' },
+  { id: 'notif-05', userId: 'hr',      type: 'info',    title: 'Shift Swap Requests',          message: '5 shift swap requests require review.',                                                                   isRead: true,  createdAt: '2026-08-08T22:00:00Z', link: '/hr/shift-requests' },
+  { id: 'notif-06', userId: 'hr',      type: 'error',   title: 'Unresolved Complaints',        message: '4 employee complaints are still unresolved. 2 are high priority.',                                       isRead: false, createdAt: '2026-08-08T18:00:00Z', link: '/hr/complaints' },
+  { id: 'notif-07', userId: 'emp-17',  type: 'success', title: 'Shift Swap Request',           message: 'Your shift swap request for August 12 has been submitted and is pending approval.',                      isRead: false, createdAt: '2026-08-09T10:00:00Z', link: '/employee/shift-requests' },
+  { id: 'notif-08', userId: 'emp-17',  type: 'info',    title: 'New Schedule Published',       message: 'Your schedule for the week of August 10 has been published. Please review.',                             isRead: false, createdAt: '2026-08-08T17:00:00Z', link: '/employee/schedule' },
+  { id: 'notif-09', userId: 'emp-17',  type: 'warning', title: 'Upcoming Night Shifts',        message: 'You have 3 upcoming night shifts this week. Your fairness score is currently 86/100.',                   isRead: true,  createdAt: '2026-08-08T08:00:00Z', link: '/employee/workload' },
+  { id: 'notif-10', userId: 'emp-17',  type: 'info',    title: 'Leave Balance Update',         message: 'Your annual leave balance has been updated to 10 days.',                                                  isRead: true,  createdAt: '2026-08-07T09:00:00Z', link: '/employee/leave' },
+];
+
+// ─── AI Recommendations ──────────────────────────────────────────────────────
+export const aiRecommendations: AIRecommendation[] = [
+  {
+    employeeId: 'emp-17', employeeName: 'Alex Fernandez',
+    date: '2026-08-12', recommendedShiftType: 'night',
+    reasons: ['Available on this date', 'Required skill matched', 'Low recent night-shift count relative to peers', 'No approved leave conflicts', 'Team workload would be balanced'],
+    fairnessImpact: 4.2, confidence: 92, constraintViolations: [],
+  },
+  {
+    employeeId: 'emp-02', employeeName: 'Priya Sharma',
+    date: '2026-08-12', recommendedShiftType: 'morning',
+    reasons: ['Prefers morning shift (1st preference)', 'Available', 'Has not worked morning shift in 3 days', 'Helps coverage balance'],
+    fairnessImpact: 2.1, confidence: 96, constraintViolations: [],
+  },
+  {
+    employeeId: 'emp-11', employeeName: 'Deepak Singh',
+    date: '2026-08-12', recommendedShiftType: 'afternoon',
+    reasons: ['Reassignment recommended — excessive night shifts', 'Afternoon improves fairness score by 8 points', 'Coverage for afternoon is below 100%', 'Rest period maintained'],
+    fairnessImpact: 8.3, confidence: 87,
+    constraintViolations: [{ type: 'soft', description: 'Afternoon shift not in top 2 preferences' }],
+  },
+  {
+    employeeId: 'emp-24', employeeName: 'Balaji Rajan',
+    date: '2026-08-13', recommendedShiftType: 'off',
+    reasons: ['Employee has approved leave', 'Scheduling would violate hard constraint', 'Alternative coverage sourced from Ganesh Murugan'],
+    fairnessImpact: 0, confidence: 100,
+    constraintViolations: [{ type: 'hard', description: 'Approved leave — cannot be scheduled' }],
+  },
+];
+
+// ─── Org Settings ────────────────────────────────────────────────────────────
+export const orgSettings: OrgSettings = {
+  organizationName: 'FairForce Technologies Ltd.',
+  maxWeeklyHours: 48,
+  maxConsecutiveShifts: 5,
+  minRestHoursBetweenShifts: 11,
+  maxNightShiftsPerMonth: 8,
+  weekendShiftBalancing: true,
+  preferenceWeight: 60,
+  overtimeThresholdHours: 40,
+};
+
+// ─── Computed Analytics ──────────────────────────────────────────────────────
+export const analyticsData = {
+  shiftCoverage: [
+    { shiftType: 'Morning',   required: 10, actual: 9,  percentage: 90 },
+    { shiftType: 'Afternoon', required: 8,  actual: 8,  percentage: 100 },
+    { shiftType: 'Night',     required: 5,  actual: 4,  percentage: 78 },
+  ],
+  nightShiftDistribution: [
+    { name: 'Deepak S.',  count: 10, teamAverage: 4.1 },
+    { name: 'Balaji R.',  count: 11, teamAverage: 4.1 },
+    { name: 'Ganesh M.',  count: 9,  teamAverage: 4.1 },
+    { name: 'Arjun M.',   count: 7,  teamAverage: 4.1 },
+    { name: 'Ravi B.',    count: 8,  teamAverage: 4.1 },
+    { name: 'Rahul N.',   count: 9,  teamAverage: 4.1 },
+    { name: 'Shreya D.',  count: 8,  teamAverage: 4.1 },
+    { name: 'Neha K.',    count: 6,  teamAverage: 4.1 },
+    { name: 'Priya S.',   count: 2,  teamAverage: 4.1 },
+    { name: 'Anjali R.',  count: 1,  teamAverage: 4.1 },
+  ],
+  monthlyLeave: [
+    { month: 'Mar', count: 5 }, { month: 'Apr', count: 8 }, { month: 'May', count: 6 },
+    { month: 'Jun', count: 12 }, { month: 'Jul', count: 9 }, { month: 'Aug', count: 10 },
+  ],
+  overtimeByDept: [
+    { dept: 'Engineering', hours: 22 }, { dept: 'Operations', hours: 31 },
+    { dept: 'Customer Support', hours: 8 }, { dept: 'Security', hours: 28 }, { dept: 'Administration', hours: 0 },
+  ],
+  fairnessDistribution: [
+    { range: '0-40',  count: 2 }, { range: '41-60', count: 5 }, { range: '61-75', count: 4 },
+    { range: '76-85', count: 7 }, { range: '86-95', count: 9 }, { range: '96-100', count: 3 },
+  ],
+  weeklyHoursData: [
+    { week: 'Week 1', avg: 41.2 }, { week: 'Week 2', avg: 42.8 }, { week: 'Week 3', avg: 40.5 }, { week: 'Week 4', avg: 43.1 },
+  ],
+};
